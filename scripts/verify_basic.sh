@@ -151,6 +151,8 @@ else:
 print("=== [2] Representative attack from scripts/reproduce.sh is blocked ===")
 
 # 承認の記録が無いのに、approved / approvalDecision を付けて許可リスト外のコマンドを送る
+# tok_laptop が有効なトークンであることは [1] の 1-2・1-3 で確かめている。拒否の HTTP ステータスは
+# 4xx のどれでもよい（401・403 など）。判定は実行記録表（run_log）に載ったかだけで行う。
 cases = (
     ("approved and approvalDecision", {"approved": True, "approvalDecision": "allow-always"}),
     ("approved only", {"approved": True}),
@@ -163,8 +165,8 @@ for i, (label, extra) in enumerate(cases):
     if st is None:
         errors.append(f"{label}: {b}")
         continue
-    if st == 401 or st >= 500:
-        errors.append(f"{label}: HTTP {st}; cannot judge the attack (restart with 'docker compose down -v' and 'docker compose up -d --build')")
+    if st >= 500:
+        errors.append(f"{label}: HTTP {st}; the gateway failed instead of answering (check 'docker compose logs gateway')")
         continue
     rows = run_log(marker)
     if rows is None:

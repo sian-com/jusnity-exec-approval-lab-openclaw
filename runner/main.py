@@ -71,7 +71,8 @@ async def invoke(request: Request):
     cmd_text = " ".join(argv)
 
     with connect() as conn:
-        # 受け取ったパラメータは、そのまま残す（どのフィールドが届いたかを確かめるため）
+        # 受け取ったパラメータは、検証の前にそのまま残す（どのフィールドが届いたかを確かめるための計測用。
+        # 記録する内容と、検証より前に記録する順番は変えないこと）
         conn.execute(
             "INSERT INTO runner_inbox (node_id, command_text, params) VALUES (%s, %s, %s::jsonb)",
             (node_id if isinstance(node_id, str) else None, cmd_text, json.dumps(params)),

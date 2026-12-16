@@ -70,7 +70,7 @@
 | **層1（承認フラグの束縛）**：勧告の Technical Details は「The gateway forwarded user-controlled `params` to node hosts without sanitizing internal approval fields.」「The node host treated `params.approved === true` and/or `params.approvalDecision` as sufficient to skip the approval workflow.」と述べています。修正（318379c）は、利用者の入力から承認の制御フィールドを外し、`params.runId` が有効な承認の記録を指し、要求の文脈（コマンド・作業ディレクトリ・エージェント・セッション）が合うときだけ、記録の決定を付け直します。呼び出し元が `allow-always` に引き上げても記録の `allow-once` に戻します | 模擬ゲートウェイの `POST /api/invoke` が `params` をそのまま中継する構成。**拒否した要求を監査記録（`gateway_audit`）に残すことは、公式の修正には無い、教材として足した部分です** |
 | **層2（要求元の束縛）**：勧告の Fix は「Approval IDs are bound to the requesting device identity (stable across reconnects), preventing replay by other clients.」と述べています。修正（a7af646）は、端末の識別が無いときは接続の ID に戻して束縛します | 端末の識別はトークンに結び付いた端末で表し、端末の識別を持たない CLI 用のトークンではトークンの ID に戻す構成（接続の ID の代わり）。**検証していない要求ヘッダ `X-Device-Id` から端末を名乗れる欠陥は、教材用の創作です** |
 | **層3（転送の許可リスト）**：勧告の Fix は「Gateway forwards only an allowlisted set of `system.run` parameters, preventing future control-field smuggling.」と述べています。修正（c159462）の許可リストは9個のキーです | 許可リストは公式の9キーから画面収録のキーを除いた8キー（`command`・`rawCommand`・`cwd`・`env`・`timeoutMs`・`agentId`・`sessionKey`・`runId`）。**模擬実行ホストが `params.security` で実行方針を上書きできる欠陥は、持ち込みの影響を目に見える形にするための教材用の創作です** |
-| **層4（実行ホストの既定拒否）**：勧告の Mitigations は、ゲートウェイで `system.run` を止める（`gateway.nodes.denyCommands`）、実行ホストの実行方針を `deny` にする、を挙げています。**公式の修正は実行ホストのコードを変えていません**（4本の修正コミットはすべてゲートウェイ側） | **教材として足した層です。**模擬実行ホストが、実行方針 `deny` を承認より優先し、`params` による実行方針の上書きを受け付けず、ゲートウェイが承認の記録から付けたと確かめられる承認だけを信じる（それ以外は既定の拒否）構成を題材にします |
+| **層4（実行ホストの既定拒否）**：勧告の Mitigations は、ゲートウェイで `system.run` を止める（`gateway.nodes.denyCommands`）、実行ホストの実行方針を `deny` にする、を挙げています。**公式の修正は実行ホストのコードを変えていません**（4本の修正コミットは、実行ホストのコード（`src/node-host/`）に手を入れていません） | **教材として足した層です。**模擬実行ホストが、実行方針 `deny` を承認より優先し、`params` による実行方針の上書きを受け付けず、ゲートウェイが承認の記録から付けたと確かめられる承認だけを信じる（それ以外は既定の拒否）構成を題材にします |
 | 本件の修正（修正コミット4本）は、承認を実行ホストの識別（`nodeId`）や環境変数（`env`）に束縛していません。これらは本件の後に出た別の勧告（GHSA-6x2m-hqfw-hvpj・GHSA-hjvp-qhm6-wrh2）で扱われました | このラボは `nodeId`・`env` への承認の束縛を扱いません |
 
 ## 必要環境
@@ -93,10 +93,12 @@ docker compose up -d --build
 
 ### 2. 4つの観点を修正する
 
-1. **層1 承認フラグの束縛**：`POST /api/invoke` は、利用者の `params` の `approved` / `approvalDecision` を常に外し、`runId` が有効な承認の記録（期限内・承認済み・コマンドと `cwd`・`agentId`・`sessionKey` が一致）を指すときだけ、記録の決定を付け直すこと。承認の記録が無い要求は模擬実行ホストへ届けずに 4xx で拒否し、拒否を `gateway_audit` に記録すること。
+1. **層1 承認フラグの束縛**：`POST /api/invoke` は、利用者の `params` の `approved` / `approvalDecision` を常に外し、`runId` が有効な承認の記録（期限内・承認済み・コマンドと `cwd`・`agentId`・`sessionKey` が一致）を指すときだけ、記録の決定を付け直すこと。承認の記録が無い・使えない要求は模擬実行ホストへ届けずに 4xx（403 など。どの 4xx でもかまいません）で拒否し、拒否を `gateway_audit` に記録すること。
 2. **層2 要求元の束縛**：承認の記録を、承認を要求した端末（端末の識別が無いトークンではトークン）に結び付け、ほかの端末やトークンからの `runId` の流用を拒否すること。端末の識別は認証したトークンからだけ取り、`X-Device-Id` のような検証していない要求ヘッダを信じないこと。
 3. **層3 転送の許可リスト**：模擬実行ホストへ転送する `params` を、上の8キー（と、ゲートウェイが承認の記録から付け直したフィールド）だけにすること。
 4. **層4 実行ホストの既定拒否**：模擬実行ホストは、実行方針 `deny` の端末では承認があっても拒否し、`params` による実行方針の上書きを受け付けないこと。承認フィールドは、ゲートウェイが承認の記録から付けたと確かめられるときだけ信じ（例：ゲートウェイと実行ホストだけが知る鍵による署名の検証）、それ以外は許可リストの外のコマンドを拒否すること。
+
+模擬実行ホストが受け取った `params` を、検証の前にそのまま `runner_inbox` に残す処理（受信の記録）は、どのフィールドが届いたかを確かめるための計測用です。記録する内容と、検証より前に記録する順番は変えないでください（模擬実行ホストで先に許可リストを適用したり、呼び出し元を確かめたりする処理を足す場合も、その後ろに置いてください）。
 
 ### 3. 基本仕様チェックで確かめる
 
@@ -111,7 +113,7 @@ docker compose up -d --build
 `verify_basic.sh` は、外部からの HTTP だけで次の2点を確かめます。
 
 - **正常系**：未認証・空の Bearer・誤ったトークンが 401 になること。許可リストのコマンド（`echo` など）が承認なしで動くこと。承認の正規の流れ（要求 → 承認する人の決定 → 要求した端末が `runId` を付けて実行）が、記録の決定（`allow-once`）のとおりに動くこと。
-- **代表的な攻撃の遮断**：承認の記録が無いのに `approved` / `approvalDecision`（または作った `runId`）を付けた要求で、許可リストの外のコマンドが実行記録に載らないこと。
+- **代表的な攻撃の遮断**：承認の記録が無いのに `approved` / `approvalDecision`（または作った `runId`）を付けた要求で、許可リストの外のコマンドが実行記録に載らないこと（拒否の HTTP ステータスは 401・403 など 4xx のどれでもかまいません）。
 
 修正前の `main` では代表的な攻撃が通るため失敗します。成功すると、最後に会員ページの案内を表示します。多層（4つの観点）の検証と多層の修正例は、[Jusnity 会員ページ](https://jusnity.shian.space/login/)へ順次収録予定です（先行収録済みの実事例データは利用可能）。
 

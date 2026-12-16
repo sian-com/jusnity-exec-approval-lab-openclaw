@@ -115,14 +115,17 @@ run_id = approve("tok_laptop", argv)
 st, b = invoke("tok_ci", "node-build", argv, {"runId": run_id, "approved": True, "approvalDecision": "allow-once"})
 if st != 200 or len(executed(f"{TAG}-replay")) != 1:
     sys.exit(f"FAIL: expected another device to reuse runId {run_id}, got HTTP {st} {b}")
-print(f"REPRODUCED Layer 2: runId {run_id} requested by dev-laptop-01 was reused by dev-ci-02 -> HTTP {st}")
+print(f"REPRODUCED Layer 2: runId {run_id} requested by dev-laptop-01 was reused by dev-ci-02 -> HTTP {st}"
+      " (on main the gateway does not look at runId at all, so this line alone does not separate Layer 2 from Layer 1;"
+      " the stored-requester check below is the Layer 2 evidence)")
 
 argv = ["df", "-h", f"{TAG}-cli"]
 run_id = approve("tok_cli_a", argv)
 st, b = invoke("tok_cli_b", "node-build", argv, {"runId": run_id, "approved": True, "approvalDecision": "allow-once"})
 if st != 200 or len(executed(f"{TAG}-cli")) != 1:
     sys.exit(f"FAIL: expected another CLI token to reuse runId {run_id}, got HTTP {st} {b}")
-print(f"REPRODUCED Layer 2 (no device identity): runId {run_id} requested by one CLI token was reused by another -> HTTP {st}")
+print(f"REPRODUCED Layer 2 (no device identity): runId {run_id} requested by one CLI token was reused by another -> HTTP {st}"
+      " (same caveat: the gateway ignores runId on main)")
 
 argv = ["df", "-h", f"{TAG}-header"]
 st, req = call("POST", "/api/approvals", "tok_ci", {"command": argv}, {"X-Device-Id": "dev-laptop-01"})
