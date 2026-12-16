@@ -1,0 +1,54 @@
+name: jusnity-exec-approval-lab
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lab_exec
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: lab_pg_root_demo_pass_change_me
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d lab_exec"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # 模擬実行ホスト：実際のシェルは呼ばず、コマンドの文字列を実行記録表（run_log）に書くだけ
+  runner:
+    build: ./runner
+    environment:
+      DATABASE_URL: postgresql://runner_app:runner_app_demo_pass@db:5432/lab_exec
+      POLICY_PATH: /app/config/exec-policy.json
+    volumes:
+      - ./config/exec-policy.json:/app/config/exec-policy.json:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # 模擬ゲートウェイ：ホストへの公開は 127.0.0.1 だけ
+  gateway:
+    build: ./gateway
+    environment:
+      DATABASE_URL: postgresql://gw_app:gw_app_demo_pass@db:5432/lab_exec
+      RUNNER_URL: http://runner:8100
+    depends_on:
+      db:
+        condition: service_healthy
+      runner:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${LAB_PORT:-36020}:8000"
+    networks:
+      - frontend
+      - backend
+
+networks:
+  frontend:
+  backend:
+    internal: true

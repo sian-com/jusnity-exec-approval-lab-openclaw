@@ -1,0 +1,14 @@
+{
+  "_comment": "模擬実行ホストの実行方針（教材用・架空）。security は deny / allowlist / full。askFallback は承認が得られないときの扱い。",
+  "nodes": {
+    "node-build": {
+      "security": "allowlist",
+      "allowlist": ["echo", "date", "uname", "hostname"],
+      "askFallback": "deny"
+    },
+    "node-kiosk": {
+      "security": "deny",
+      "askFallback": "deny"
+    }
+  }
+}
