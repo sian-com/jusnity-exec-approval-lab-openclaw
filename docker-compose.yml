@@ -1,4 +1,4 @@
-name: jusnity-exec-approval-lab
+name: jusnity-exec-approval-lab-main
 
 services:
   db:

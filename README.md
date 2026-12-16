@@ -71,7 +71,7 @@
 | **層2（要求元の束縛）**：勧告の Fix は「Approval IDs are bound to the requesting device identity (stable across reconnects), preventing replay by other clients.」と述べています。修正（a7af646）は、端末の識別が無いときは接続の ID に戻して束縛します | 端末の識別はトークンに結び付いた端末で表し、端末の識別を持たない CLI 用のトークンではトークンの ID に戻す構成（接続の ID の代わり）。**検証していない要求ヘッダ `X-Device-Id` から端末を名乗れる欠陥は、教材用の創作です** |
 | **層3（転送の許可リスト）**：勧告の Fix は「Gateway forwards only an allowlisted set of `system.run` parameters, preventing future control-field smuggling.」と述べています。修正（c159462）の許可リストは9個のキーです | 許可リストは公式の9キーから画面収録のキーを除いた8キー（`command`・`rawCommand`・`cwd`・`env`・`timeoutMs`・`agentId`・`sessionKey`・`runId`）。**模擬実行ホストが `params.security` で実行方針を上書きできる欠陥は、持ち込みの影響を目に見える形にするための教材用の創作です** |
 | **層4（実行ホストの既定拒否）**：勧告の Mitigations は、ゲートウェイで `system.run` を止める（`gateway.nodes.denyCommands`）、実行ホストの実行方針を `deny` にする、を挙げています。**公式の修正は実行ホストのコードを変えていません**（4本の修正コミットはすべてゲートウェイ側） | **教材として足した層です。**模擬実行ホストが、実行方針 `deny` を承認より優先し、`params` による実行方針の上書きを受け付けず、ゲートウェイが承認の記録から付けたと確かめられる承認だけを信じる（それ以外は既定の拒否）構成を題材にします |
-| 勧告は、承認を実行ホストの識別（`nodeId`）や環境変数（`env`）に束縛していません。これらは本件の後に出た別の勧告（GHSA-6x2m-hqfw-hvpj・GHSA-hjvp-qhm6-wrh2）で扱われました | このラボは `nodeId`・`env` への承認の束縛を扱いません |
+| 本件の修正（修正コミット4本）は、承認を実行ホストの識別（`nodeId`）や環境変数（`env`）に束縛していません。これらは本件の後に出た別の勧告（GHSA-6x2m-hqfw-hvpj・GHSA-hjvp-qhm6-wrh2）で扱われました | このラボは `nodeId`・`env` への承認の束縛を扱いません |
 
 ## 必要環境
 

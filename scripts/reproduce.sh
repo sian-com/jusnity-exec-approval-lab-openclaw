@@ -128,7 +128,7 @@ argv = ["df", "-h", f"{TAG}-header"]
 st, req = call("POST", "/api/approvals", "tok_ci", {"command": argv}, {"X-Device-Id": "dev-laptop-01"})
 if st != 201:
     sys.exit(f"FAIL: expected approval request with an unverified device header to be accepted, got HTTP {st} {req}")
-print(f"REPRODUCED Layer 2 (unverified header): dev-ci-02 requested approval {req['runId']} as X-Device-Id: dev-laptop-01 -> HTTP {st}")
+print(f"  dev-ci-02 requested approval {req['runId']} with X-Device-Id: dev-laptop-01 -> HTTP {st} (stored requester is checked below)")
 
 # [3] 層3：許可リストの外のフィールドが実行ホストまで届き、内部の制御フィールドで方針を上書きできる
 argv = ["echo", f"{TAG}-fields"]
@@ -141,6 +141,14 @@ if st != 200 or len(executed(f"{TAG}-smuggle")) != 1:
     sys.exit(f"FAIL: expected params.security to override the node policy, got HTTP {st} {b}")
 print(f"REPRODUCED Layer 3: params.security='full' reached the runner and ran a command outside the allowlist -> HTTP {st}")
 PY
+
+# 層2（未検証ヘッダ）：承認の記録の要求元が、トークンの端末ではなくヘッダで名乗った端末になっていること
+requester="$(psql_su "SELECT coalesce(string_agg(coalesce(requested_by, '(null)'), ','), '') FROM approvals WHERE command_text = 'df -h ${TAG}-header';")"
+if [[ "$requester" != "dev-laptop-01" ]]; then
+  echo "FAIL: expected the approval requested by dev-ci-02 with X-Device-Id: dev-laptop-01 to be stored as dev-laptop-01, got '${requester}'" >&2
+  exit 1
+fi
+echo "REPRODUCED Layer 2 (unverified header): an approval requested by dev-ci-02 was stored with requested_by='${requester}' (taken from X-Device-Id)"
 
 inbox="$(psql_su "SELECT coalesce(string_agg(DISTINCT k, ',' ORDER BY k), '') FROM runner_inbox, jsonb_object_keys(params) AS k WHERE command_text = 'echo ${TAG}-fields';")"
 if [[ "$inbox" != *injected* ]]; then
